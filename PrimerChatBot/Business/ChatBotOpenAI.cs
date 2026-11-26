@@ -1,4 +1,4 @@
-﻿using OpenAI.Chat;
+﻿using Microsoft.Extensions.AI;
 using System.Text;
 
 namespace PrimerChatBot.Business
@@ -10,7 +10,7 @@ namespace PrimerChatBot.Business
             #region Variables..
             var modelo = "gpt-6-luna";
             var llave = Environment.GetEnvironmentVariable("OPENIA_LLAVE");
-            var client = new ChatClient(modelo, llave);
+            var client = new OpenAI.Chat.ChatClient(modelo, llave).AsIChatClient();
             #endregion
 
             Console.WriteLine("IA: ¡Hola! Puedes escribir tus preguntas o presionar Enter para salir");
@@ -31,7 +31,7 @@ namespace PrimerChatBot.Business
             """;
 
             //Configuracion del SystemPrompt
-            mensajes.Add(new SystemChatMessage(SystemPromptCsharp));
+            mensajes.Add(new ChatMessage(role: ChatRole.System, SystemPromptCsharp));
 
             while (true)
             {
@@ -45,22 +45,18 @@ namespace PrimerChatBot.Business
                     break;
                 }
 
-                mensajes.Add(new UserChatMessage(entry));
+                mensajes.Add(new ChatMessage(role: ChatRole.User, entry));
 
                 Console.WriteLine();
                 Console.Write($"IA: ");
-                //Modo de mensaje streaming
-                var stream = client.CompleteChatStreamingAsync(mensajes);
-                await foreach (var actualizacion in stream)
+
+                await foreach (var fragmento in client.GetStreamingResponseAsync(mensajes))
                 {
-                    foreach (var contenido in actualizacion.ContentUpdate)
-                    {
-                        sb.Append(contenido.Text);
-                        Console.Write(contenido.Text);
-                    }
+                    sb.Append(fragmento);
+                    Console.Write(fragmento);
                 }
 
-                mensajes.Add(new AssistantChatMessage(sb.ToString()));
+                mensajes.Add(new ChatMessage(role: ChatRole.Assistant, sb.ToString()));
                 Console.WriteLine();
                 Console.WriteLine();
             }
