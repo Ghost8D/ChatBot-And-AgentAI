@@ -1,19 +1,26 @@
-﻿using Anthropic;
-using Microsoft.Extensions.AI;
+﻿using Microsoft.Extensions.AI;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using PrimerChatBot;
 using PrimerChatBot.Business;
 using PrimerChatBot.Utils;
 
 Utilidades.CargarVariablesEntorno();
 
-var modeloOpenAI = "gpt-6-luna";
-var llaveOpenAI = Environment.GetEnvironmentVariable("OPENIA_LLAVE");
-var client = new OpenAI.Chat.ChatClient(modeloOpenAI, llaveOpenAI).AsIChatClient();
+//Ejemplos:
+// dotnet run -- openai gpt-6-luna
+// dotnet run -- claude claude-haiku-4.5
 
-var modeloAnt = "claude-haiku-4-5";
-var llaveAnt = Environment.GetEnvironmentVariable("Anthropic_Key");
-IChatClient clientAnthropic = new AnthropicClient()
-{
-    ApiKey = llaveAnt
-}.AsIChatClient().AsBuilder().ConfigureOptions(c => c.ModelId = modeloAnt).Build();
+var proveedor = args.Length > 0 ? args[0].ToLowerInvariant() : "openai";
+var modeloxDefecto = proveedor == "openai" ? "gpt-6-luna" : "claude-haiku-4.5";
+var modelo = args.Length > 0 ? args[1].ToLowerInvariant() : modeloxDefecto;
 
-await ChatBot.Run(client);
+Console.WriteLine($"Proveedor: {proveedor}, Modelo: {modelo}");
+
+var builder = Host.CreateApplicationBuilder(args);
+StartUp.ConfigureServices(builder, proveedor, modelo);
+var host = builder.Build();
+
+var chatClient = host.Services.GetRequiredService<IChatClient>();
+
+await ChatBot.Run(chatClient);
