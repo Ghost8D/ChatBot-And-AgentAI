@@ -23,7 +23,28 @@ namespace PrimerChatBot
                     }.AsIChatClient().AsBuilder().ConfigureOptions(c => c.ModelId = modelo ?? "claude-haiku-4.5").Build(),
                     _ => throw new ArgumentException($"Proveedor Desconocido: {proveedor}" )
                 };
-                return client;
+                return client.AsBuilder()
+                .ConfigureOptions(o => {
+                    o.MaxOutputTokens = 2000;
+                    //o.Temperature = 1f; //Para modelos, gpt 5.6 o mayores, esto ya no se puede modificar.
+                })
+                //.Use(async (mensajes, opciones, next, cancellationToken) =>
+                //{
+                //    Console.WriteLine();
+                //    Console.ForegroundColor = ConsoleColor.Green;
+                //    Console.WriteLine("Antes de llamar al modelo...");
+                //    Console.ResetColor();
+
+                //    //SIG MIDLEWARE...
+                //    await next(mensajes, opciones, cancellationToken);
+
+                //    Console.WriteLine();
+                //    Console.ForegroundColor = ConsoleColor.Green;
+                //    Console.WriteLine("Despues de llamar al modelo...");
+                //    Console.ResetColor();
+
+                //})
+                .Build(sp);
             });
         }
     }
