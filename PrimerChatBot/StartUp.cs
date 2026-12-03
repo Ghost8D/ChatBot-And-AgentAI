@@ -2,6 +2,7 @@
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using PrimerChatBot.Services;
 
 namespace PrimerChatBot
 {
@@ -11,6 +12,8 @@ namespace PrimerChatBot
         {
             var llaveOpenAI = Environment.GetEnvironmentVariable("OPENIA_LLAVE");
             var llaveAnt = Environment.GetEnvironmentVariable("ANTHROPIC_LLAVE");
+
+            builder.Services.AddTransient<IServicioClima, ServicioClimaFalse>();
 
             builder.Services.AddSingleton<IChatClient>(sp =>
             {
@@ -26,6 +29,8 @@ namespace PrimerChatBot
                 return client.AsBuilder()
                 .ConfigureOptions(o => {
                     o.MaxOutputTokens = 2000;
+                    o.Tools = [..Tools.Tools.GetTools(sp)];
+                    o.Reasoning = new ReasoningOptions { Effort = ReasoningEffort.None }; //El modelo no hará razonamiento, solo responderá a la pregunta o ejecutará la herramienta.
                     //o.Temperature = 1f; //Para modelos, gpt 5.6 o mayores, esto ya no se puede modificar.
                 })
                 //.Use(async (mensajes, opciones, next, cancellationToken) =>
@@ -44,6 +49,7 @@ namespace PrimerChatBot
                 //    Console.ResetColor();
 
                 //})
+                .UseFunctionInvocation()
                 .Build(sp);
             });
         }
