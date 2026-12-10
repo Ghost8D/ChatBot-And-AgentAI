@@ -2,6 +2,7 @@
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using PrimerChatBot.Services;
 
 namespace PrimerChatBot
@@ -13,7 +14,9 @@ namespace PrimerChatBot
             var llaveOpenAI = Environment.GetEnvironmentVariable("OPENIA_LLAVE");
             var llaveAnt = Environment.GetEnvironmentVariable("ANTHROPIC_LLAVE");
 
-            builder.Services.AddTransient<IServicioClima, ServicioClimaFalse>();
+            builder.Services.AddTransient<IServicioClima, ServicioClimaOpenWeather>();
+            builder.Logging.AddFilter("System.Net.Http.HttpClient", LogLevel.None);
+            builder.Services.AddHttpClient();
 
             builder.Services.AddSingleton<IChatClient>(sp =>
             {
