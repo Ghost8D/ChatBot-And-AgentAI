@@ -56,7 +56,10 @@ namespace PrimerChatBot
                 //    Console.ResetColor();
 
                 //})
-                .UseFunctionInvocation()
+                .UseFunctionInvocation().Use(async(mensajes, opciones, next, cancellationToken) =>
+                {
+                    await next(mensajes, opciones, cancellationToken);
+                })
                 .Build(sp);
             });
         }
