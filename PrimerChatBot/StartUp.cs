@@ -15,6 +15,7 @@ namespace PrimerChatBot
             var llaveAnt = Environment.GetEnvironmentVariable("ANTHROPIC_LLAVE");
 
             builder.Services.AddTransient<IServicioClima, ServicioClimaOpenWeather>();
+            builder.Services.AddTransient<ServicioEvaluaCondiciones>();
             builder.Logging.AddFilter("System.Net.Http.HttpClient", LogLevel.None);
             builder.Services.AddHttpClient();
 

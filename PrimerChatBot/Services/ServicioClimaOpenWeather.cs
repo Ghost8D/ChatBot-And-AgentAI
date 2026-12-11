@@ -9,7 +9,7 @@ namespace PrimerChatBot.Services
         {
             var APIKEY = Environment.GetEnvironmentVariable("CLIMA_API_KEY");
             var ciudadURL = Uri.EscapeDataString(ciudad);
-            var url = $"https://api.weatherapi.com/v1/current.json?key={APIKEY}&q={ciudadURL}";
+            var url = $"https://api.weatherapi.com/v1/current.json?key={APIKEY}&q={ciudadURL}&aqi=no&lang=es";
             var weatherResponse = await httpClient.GetFromJsonAsync<WeatherResponse>(url);
             return $"El clima en {ciudad} es {weatherResponse.current.condition.text}";
         }
