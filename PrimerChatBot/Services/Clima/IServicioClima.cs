@@ -1,4 +1,4 @@
-﻿namespace PrimerChatBot.Services
+﻿namespace PrimerChatBot.Services.Clima
 {
     internal interface IServicioClima
     {

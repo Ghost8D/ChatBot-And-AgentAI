@@ -1,7 +1,7 @@
 ﻿using System.Net.Http.Json;
 using System.Text.Json.Serialization;
 
-namespace PrimerChatBot.Services
+namespace PrimerChatBot.Services.Clima
 {
     internal class ServicioClimaOpenWeather(HttpClient httpClient) : IServicioClima
     {

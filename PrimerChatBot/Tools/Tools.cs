@@ -1,6 +1,7 @@
 ﻿using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
-using PrimerChatBot.Services;
+using PrimerChatBot.Services.Clima;
+using PrimerChatBot.Services.Emails;
 
 namespace PrimerChatBot.Tools
 {
@@ -31,6 +32,15 @@ namespace PrimerChatBot.Tools
                     Description = "Evalúa las condiciones climáticas y devuelve un mensaje de recomendación.",
                 }
             );
+
+            //Obtenemos el servicio de correo falso del contenedor de servicios
+            var servicioCorreoFalso = serviceProvider.GetRequiredService<ServicioObtenerCorreoFalso>();
+            yield return AIFunctionFactory.Create(servicioCorreoFalso.ObtenerCorreoFalso);
+
+            var sercivioEnviarCorreoFalso = serviceProvider.GetRequiredService<EnviaCorreoFalso>();
+            var funcionEnviarCorreoFalso = AIFunctionFactory.Create(sercivioEnviarCorreoFalso.EnviarCorreoFalso);
+            //Pide autorizacion para enviar el correo falso, ya que es una acción que puede tener implicaciones de seguridad.
+            yield return new ApprovalRequiredAIFunction(funcionEnviarCorreoFalso);
         }
     }
 }

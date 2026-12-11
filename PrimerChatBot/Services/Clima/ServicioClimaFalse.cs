@@ -2,7 +2,7 @@
 using System.Collections.Generic;
 using System.Text;
 
-namespace PrimerChatBot.Services
+namespace PrimerChatBot.Services.Clima
 {
     internal class ServicioClimaFalse : IServicioClima
     {

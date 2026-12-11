@@ -3,7 +3,8 @@ using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using PrimerChatBot.Services;
+using PrimerChatBot.Services.Clima;
+using PrimerChatBot.Services.Emails;
 
 namespace PrimerChatBot
 {
@@ -16,6 +17,8 @@ namespace PrimerChatBot
 
             builder.Services.AddTransient<IServicioClima, ServicioClimaOpenWeather>();
             builder.Services.AddTransient<ServicioEvaluaCondiciones>();
+            builder.Services.AddTransient<ServicioObtenerCorreoFalso>();
+            builder.Services.AddTransient<EnviaCorreoFalso>();
             builder.Logging.AddFilter("System.Net.Http.HttpClient", LogLevel.None);
             builder.Services.AddHttpClient();
 

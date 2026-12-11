@@ -7,9 +7,9 @@ using PrimerChatBot.Utils;
 
 Utilidades.CargarVariablesEntorno();
 
-//Ejemplos:
-// dotnet run -- openai gpt-6-luna
+//Ejemplos:// dotnet run -- openai gpt-6-luna
 // dotnet run -- claude claude-haiku-4.5
+
 
 var proveedor = args.Length > 0 ? args[0].ToLowerInvariant() : "openai";
 var modeloxDefecto = proveedor == "openai" ? "gpt-6-luna" : "claude-haiku-4.5";

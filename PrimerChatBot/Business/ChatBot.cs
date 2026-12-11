@@ -25,7 +25,7 @@ namespace PrimerChatBot.Business
             """;
 
             //Configuracion del SystemPrompt
-            mensajes.Add(new ChatMessage(role: ChatRole.System, SystemPromptCsharp));
+            mensajes.Add(new ChatMessage(role: ChatRole.System, SystemPromptGeneral));
 
             while (true)
             {
@@ -44,16 +44,74 @@ namespace PrimerChatBot.Business
                 Console.WriteLine();
                 Console.Write($"IA: ");
 
-                await foreach (var fragmento in client.GetStreamingResponseAsync(mensajes))
+                while (true)
                 {
-                    sb.Append(fragmento);
-                    Console.Write(fragmento);
-                }
+                    var updates = new List<ChatResponseUpdate>();
 
-                mensajes.Add(new ChatMessage(role: ChatRole.Assistant, sb.ToString()));
-                Console.WriteLine();
-                Console.WriteLine();
+                    await foreach (var responseUpdate in client.GetStreamingResponseAsync(mensajes))
+                    {
+                        updates.Add(responseUpdate);
+
+                        foreach(var contenido in responseUpdate.Contents)
+                        {
+                           if (contenido is TextContent contenidoTexto)
+                            {
+                                Console.Write(contenidoTexto);
+                            }
+                        }
+                    }
+                    var respuesta = updates.ToChatResponse();
+                    mensajes.AddMessages(respuesta);
+
+                    var solicitudAprobacion = respuesta.Messages
+                        .SelectMany(m => m.Contents).OfType<ToolApprovalRequestContent>()
+                        .FirstOrDefault();
+
+                    if(solicitudAprobacion is not null)
+                    {
+                        Console.WriteLine();
+                        Console.ForegroundColor = ConsoleColor.Yellow;
+                        Console.WriteLine("La IA requiere tu aprobación para realizar una accion sensible.");
+
+                        if (solicitudAprobacion.ToolCall is FunctionCallContent functionCall)
+                        {
+                            Console.WriteLine($"Tool: {ConvertirNombreFuncion(functionCall.Name)}");
+
+                            if (functionCall.Arguments is not null)
+                            {
+                               foreach (var argumento in functionCall.Arguments)
+                                {
+                                    Console.WriteLine($"Argumento: {argumento.Key} = {argumento.Value}");
+                                }
+                            }
+                        }
+                        Console.ResetColor();
+                        Console.Write("¿Deseas aprobar la acción? (s/n): ");
+                        var aprobada = Console.ReadLine()?.Trim().ToLower() == "s";
+                        var respuestaAprobacion = solicitudAprobacion.CreateResponse(aprobada);
+
+                        mensajes.Add(new ChatMessage(ChatRole.User, [respuestaAprobacion]));
+
+                        Console.WriteLine();
+                        Console.Write("IA: ");
+                        continue;
+                    }
+                    Console.WriteLine();
+                    Console.WriteLine();
+                    break;
+                }
             }
+        }
+        private static string ConvertirNombreFuncion(string nombreFuncion)
+        {
+            return nombreFuncion switch
+            {
+                "ObtenerClima" => "Obtener el clima de una ciudad",
+                "EvaluarCondiciones" => "Evaluar las condiciones climáticas y dar recomendaciones",
+                "ObtenerCorreoFalso" => "Generar un correo electrónico falso basado en un nombre",
+                "EnviarCorreoFalso" => "Enviar un correo electrónico falso a una dirección específica",
+                _ => nombreFuncion
+            };
         }
     }
 }
