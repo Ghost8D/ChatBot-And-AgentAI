@@ -17,11 +17,17 @@ namespace PrimerChatBot.Business
             Eres un asistente que responde preguntas generales.
             Debes responder en español.
             Las respuestas deben ser en texto plano, no usar formatos como markdown.
+
+            Si un tool falla, lee el mensaje de la excepcion para ver si puedes arreglarlo haciendo algun ajuste.
+            Comunicale al usuario cualquier ajuste que vayas a hacer.
             """;
             string SystemPromptCsharp = """
             Eres un asistente experto en C# y .NET.
             Debes responder en español y dando ejemplos.
             Las respuestas deben ser en texto plano, no usar formatos como markdown.
+
+            Si un tool falla, lee el mensaje de la excepcion para ver si puedes arreglarlo haciendo algun ajuste.
+            Comunicale al usuario cualquier ajuste que vayas a hacer.
             """;
 
             //Configuracion del SystemPrompt
