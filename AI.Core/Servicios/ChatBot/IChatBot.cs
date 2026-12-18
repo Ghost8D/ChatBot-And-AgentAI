@@ -1,0 +1,16 @@
+﻿using AI.Core.DTOs;
+
+namespace AI.Core.Servicios.ChatBot
+{
+    public interface IChatBot
+    {
+        List<MensajeChatUI> Conversacion { get; }
+        bool EstaProcesando { get; }
+
+        event Action? OnChange;
+
+        void CancelarRespuestaActual();
+        Task EnviarMensajeAsync(string textoUsuario, CancellationToken cancellationToken = default);
+        Task ResolverAprobacionAsync(string textoUsuario, CancellationToken cancellationToken = default);
+    }
+}

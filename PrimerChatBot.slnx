@@ -1,3 +1,5 @@
 <Solution>
+  <Project Path="AI.Core/AI.Core.csproj" Id="90bb5eb0-e136-4822-a946-1174cf2f0188" />
+  <Project Path="BlazorAI/BlazorAI.csproj" Id="888e896a-824a-427a-8eca-f347e6b4d8c7" />
   <Project Path="PrimerChatBot/PrimerChatBot.csproj" />
 </Solution>
