@@ -18,6 +18,33 @@
                 <div class="mensaje-body">@mensaje.Texto</div>
             </div>
         }
+        @if (ChatSession.AprobacionPendiente is not null)
+        {
+          <div class="aprobacion-tool">
+              <h4>La IA desea ejecutar una acción sensible</h4>
+              <p><strong>Tool:</strong> @ChatSession.AprobacionPendiente.NombreTool</p>
+
+                @if (ChatSession.AprobacionPendiente.Argumentos.Count > 0)
+                {
+                    <ul>
+                        @foreach (var argumento in ChatSession.AprobacionPendiente.Argumentos)
+                        {
+                            <li><strong>@argumento.Key:</strong> @argumento.Value</li>
+                        }
+                    </ul>
+                }
+
+                <div class="acciones-aprobacion">
+                    <button class="btn btn-success" @onclick="AprobarAccion" disabled="@ChatSession.EstaProcesando">
+                        Aprobar
+                    </button>
+
+                    <button class="btn btn-danger" @onclick="RechazarAccion" disabled="@ChatSession.EstaProcesando">
+                        Rechazar
+                    </button>
+                </div>
+          </div>  
+        }
     </div>
 
     <EditForm Model="modelo" OnValidSubmit="Enviar">
@@ -34,7 +61,7 @@
     private ElementReference contenedorMensajes;
     private bool necesitaScroll;
 
-    private bool DeshabilitarEnvio => string.IsNullOrWhiteSpace(modelo.Texto) || ChatSession.EstaProcesando;
+    private bool DeshabilitarEnvio => string.IsNullOrWhiteSpace(modelo.Texto) || ChatSession.EstaProcesando || ChatSession.AprobacionPendiente is not null;
 
     protected override void OnInitialized()
     {
@@ -89,6 +116,17 @@
         RolMensaje.Sistema => "system",
         _ => string.Empty
     };
+
+    public async Task AprobarAccion()
+    {
+        necesitaScroll = true;
+        await ChatSession.ResolverAprobacionAsync(true);
+    }
+    public async Task RechazarAccion()
+    {
+        necesitaScroll = true;
+        await ChatSession.ResolverAprobacionAsync(false);
+    }
 
     public void Dispose()
     {

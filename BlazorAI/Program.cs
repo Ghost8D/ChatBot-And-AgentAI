@@ -1,7 +1,10 @@
 using AI.Core.Servicios.ChatBot;
+using AI.Core.Servicios.Clima;
+using AI.Core.Servicios.Emails;
 using Anthropic;
 using BlazorAI.Components;
 using Microsoft.Extensions.AI;
+using AI.Core.Utilidades;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -10,6 +13,12 @@ builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 
 builder.Services.AddScoped<IChatBot, ChatBotReal>();
+
+builder.Services.AddTransient<IServicioClima, ServicioClimaOpenWeather>();
+builder.Services.AddTransient<ServicioEvaluaCondiciones>();
+builder.Services.AddTransient<ServicioObtenerCorreoFalso>();
+builder.Services.AddTransient<EnviaCorreoFalso>();
+builder.Services.AddHttpClient();
 
 builder.Services.AddSingleton<IChatClient>(sp =>
 {
@@ -32,7 +41,7 @@ builder.Services.AddSingleton<IChatClient>(sp =>
     return client.AsBuilder()
     .ConfigureOptions(o => {
         o.MaxOutputTokens = 2000;
-        //o.Tools = [.. Tools.Tools.GetTools(sp)]; //Para acceder a las herramientas o funciones que se pueden ejecutar desde el modelo.
+        o.Tools = [..Tools.GetTools(sp)]; //Para acceder a las herramientas o funciones que se pueden ejecutar desde el modelo.
         o.Reasoning = new ReasoningOptions { Effort = ReasoningEffort.None }; //El modelo no hará razonamiento, solo responderá a la pregunta o ejecutará la herramienta.
         //o.Temperature = 1f; //Para modelos, gpt 5.6 o mayores, esto ya no se puede modificar.
     })

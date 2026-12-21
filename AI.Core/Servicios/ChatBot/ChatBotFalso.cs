@@ -8,6 +8,8 @@ namespace AI.Core.Servicios.ChatBot
 
         public bool EstaProcesando => false;
 
+        public SolicitudAprobacionUI? AprobacionPendiente => throw new NotImplementedException();
+
         public event Action? OnChange;
 
         public void CancelarRespuestaActual()
@@ -37,6 +39,11 @@ namespace AI.Core.Servicios.ChatBot
         public Task ResolverAprobacionAsync(string textoUsuario, CancellationToken cancellationToken = default)
         {
             return Task.CompletedTask;
+        }
+
+        public Task ResolverAprobacionAsync(bool aprobada, CancellationToken cancellationToken = default)
+        {
+            throw new NotImplementedException();
         }
     }
 }

@@ -16,6 +16,8 @@ namespace AI.Core.Servicios.ChatBot
 
         public event Action? OnChange;
 
+        public SolicitudAprobacionUI? AprobacionPendiente { get; private set; }
+
         public ChatBotReal(IChatClient cliente)
         {
             this.cliente = cliente;
@@ -41,7 +43,7 @@ namespace AI.Core.Servicios.ChatBot
             if (string.IsNullOrWhiteSpace(textoUsuario))
             return;
 
-            if(EstaProcesando)
+            if(EstaProcesando || AprobacionPendiente is not null)
             return;
 
             EstaProcesando = true;
@@ -60,7 +62,7 @@ namespace AI.Core.Servicios.ChatBot
                 Texto = string.Empty
             });
             NotificarCambio();
-
+            EstaProcesando = false;
             await ProcesarRespuesta(cancellationToken);
         }
 
@@ -81,14 +83,69 @@ namespace AI.Core.Servicios.ChatBot
             }
             var respuesta = updates.ToChatResponse();
             mensajes.AddMessages(respuesta);
-            EstaProcesando = false;
+            
+            var solicitudAprobacion = respuesta.Messages.SelectMany(m => m.Contents).OfType<ToolApprovalRequestContent>().FirstOrDefault();
+
+            if (solicitudAprobacion is not null)
+            {
+                if(solicitudAprobacion.ToolCall is FunctionCallContent functionCall)
+                {
+                    AprobacionPendiente = new SolicitudAprobacionUI
+                    {
+                        SolicitudAprobacion = solicitudAprobacion,
+                        NombreTool = ConvertirNombreFuncion(functionCall.Name),
+                        Argumentos = functionCall.Arguments?.ToDictionary(x => x.Key, x => x.Value) ?? []
+                    };
+                } 
+                
+                //Removemos el mensaje vacio de la IA.
+                if (string.IsNullOrWhiteSpace(Conversacion.Last().Texto))
+                {
+                    Conversacion.RemoveAt(Conversacion.Count - 1);
+                }
+                NotificarCambio();
+                return;
+            }
         }
 
         private void NotificarCambio() => OnChange?.Invoke();
         
-        public Task ResolverAprobacionAsync(string textoUsuario, CancellationToken cancellationToken = default)
+        public async Task ResolverAprobacionAsync(bool aprobada, CancellationToken cancellationToken = default)
         {
-            throw new NotImplementedException();
+            if (AprobacionPendiente is null || EstaProcesando)
+                return;
+
+            EstaProcesando = true;
+            var respuestaAprobacion = AprobacionPendiente.SolicitudAprobacion.CreateResponse(aprobada);
+            mensajes.Add(new ChatMessage(ChatRole.User, [respuestaAprobacion]));
+            AprobacionPendiente = null;
+
+            Conversacion.Add(new MensajeChatUI()
+            {
+                Rol = RolMensaje.Sistema,
+                Texto = aprobada ? "Accion Aprobada por el usuario" : "Accion Rechazada por el usuario"
+            });
+
+            Conversacion.Add(new MensajeChatUI()
+            {
+                Rol = RolMensaje.IA,
+                Texto = string.Empty
+            });
+
+            NotificarCambio();
+            await ProcesarRespuesta(cancellationToken);
+            EstaProcesando = false;
+        }
+        private static string ConvertirNombreFuncion(string nombreFuncion)
+        {
+            return nombreFuncion switch
+            {
+                "ObtenerClima" => "Obtener el clima de una ciudad",
+                "EvaluarCondiciones" => "Evaluar las condiciones climáticas y dar recomendaciones",
+                "ObtenerCorreoFalso" => "Generar un correo electrónico falso basado en un nombre",
+                "EnviarCorreoFalso" => "Enviar un correo electrónico falso a una dirección específica",
+                _ => nombreFuncion
+            };
         }
     }
 }
