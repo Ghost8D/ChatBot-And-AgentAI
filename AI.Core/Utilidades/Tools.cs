@@ -2,6 +2,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using AI.Core.Servicios.Clima;
 using AI.Core.Servicios.Emails;
+using AI.Core.Servicios.ConsultasDb;
 
 namespace AI.Core.Utilidades
 {
@@ -41,6 +42,10 @@ namespace AI.Core.Utilidades
             var funcionEnviarCorreoFalso = AIFunctionFactory.Create(sercivioEnviarCorreoFalso.EnviarCorreoFalso);
             //Pide autorizacion para enviar el correo falso, ya que es una acción que puede tener implicaciones de seguridad.
             yield return new ApprovalRequiredAIFunction(funcionEnviarCorreoFalso);
+
+            var servicioDb = serviceProvider.GetRequiredService<IServicioPersonas>();
+            yield return AIFunctionFactory.Create(servicioDb.ObtenerPersonas);
+
         }
     }
 }

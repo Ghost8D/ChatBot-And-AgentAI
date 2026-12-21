@@ -7,6 +7,7 @@ namespace AI.Core.Servicios.ChatBot
     {
         #region Vars...
         private readonly IChatClient cliente;
+        private readonly ChatOptions chatOptions;
         private readonly List<ChatMessage> mensajes = [];
         #endregion
 
@@ -18,9 +19,10 @@ namespace AI.Core.Servicios.ChatBot
 
         public SolicitudAprobacionUI? AprobacionPendiente { get; private set; }
 
-        public ChatBotReal(IChatClient cliente)
+        public ChatBotReal(IChatClient cliente, ChatOptions chatOptions)
         {
             this.cliente = cliente;
+            this.chatOptions = chatOptions;
             //Prompt de configuracion...
             string SystemPromptGeneral = """
             Eres un asistente que responde preguntas generales.
@@ -69,7 +71,7 @@ namespace AI.Core.Servicios.ChatBot
         private async Task ProcesarRespuesta(CancellationToken cancellationToken = default)
         {
             var updates = new List<ChatResponseUpdate>();
-            await foreach (var update in cliente.GetStreamingResponseAsync(mensajes, cancellationToken: cancellationToken))
+            await foreach (var update in cliente.GetStreamingResponseAsync(mensajes, chatOptions, cancellationToken: cancellationToken))
             {
                 updates.Add(update);
                 foreach(var content in update.Contents)

@@ -5,6 +5,12 @@ using Anthropic;
 using BlazorAI.Components;
 using Microsoft.Extensions.AI;
 using AI.Core.Utilidades;
+using AI.Core.Data;
+using Microsoft.EntityFrameworkCore;
+using AI.Core.Servicios.ConsultasDb;
+
+var proveedor = "openai";
+var modelo = "gpt-6-luna";
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -12,19 +18,20 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 
+builder.Services.AddDbContextFactory<ApplicationDbContext>(opciones => opciones.UseSqlite("Data Source=midb.db"));
+
 builder.Services.AddScoped<IChatBot, ChatBotReal>();
 
 builder.Services.AddTransient<IServicioClima, ServicioClimaOpenWeather>();
 builder.Services.AddTransient<ServicioEvaluaCondiciones>();
 builder.Services.AddTransient<ServicioObtenerCorreoFalso>();
 builder.Services.AddTransient<EnviaCorreoFalso>();
+builder.Services.AddScoped<IServicioPersonas, ServicioPersonas>();
 builder.Services.AddHttpClient();
 
 builder.Services.AddSingleton<IChatClient>(sp =>
 {
     var configuration = sp.GetRequiredService<IConfiguration>();
-    var proveedor = "openai";
-    var modelo = "gpt-6-luna";
 
     var llaveOpenAI = configuration.GetValue<string>("OPENIA_LLAVE");
     var llaveAnthropic = configuration.GetValue<string>("ANTHROPIC_LLAVE");
@@ -39,18 +46,17 @@ builder.Services.AddSingleton<IChatClient>(sp =>
         _ => throw new ArgumentException($"Proveedor Desconocido: {proveedor}")
     };
     return client.AsBuilder()
-    .ConfigureOptions(o => {
-        o.MaxOutputTokens = 2000;
-        o.Tools = [..Tools.GetTools(sp)]; //Para acceder a las herramientas o funciones que se pueden ejecutar desde el modelo.
-        o.Reasoning = new ReasoningOptions { Effort = ReasoningEffort.None }; //El modelo no hará razonamiento, solo responderá a la pregunta o ejecutará la herramienta.
-        //o.Temperature = 1f; //Para modelos, gpt 5.6 o mayores, esto ya no se puede modificar.
-    })
     .UseFunctionInvocation(null, c => { c.IncludeDetailedErrors = true; })
-    //.Use(async (mensajes, opciones, next, cancellationToken) =>
-    //{
-    //    await next(mensajes, opciones, cancellationToken);
-    //})
     .Build(sp);
+});
+
+builder.Services.AddTransient<ChatOptions>(sp => new ChatOptions
+{
+    Tools = [.. Tools.GetTools(sp)],//Para acceder a las herramientas o funciones que se pueden ejecutar desde el modelo
+    ModelId = modelo,
+    //Temperature = 0.7f, SOLO PARA MODELO GPT 5.6 O MAYORES YA NO SE PUEDE MODIFICAR,
+    MaxOutputTokens = 2000,
+    Reasoning = new ReasoningOptions { Effort = ReasoningEffort.None } //El modelo no hará razonamiento, solo responderá a la pregunta o ejecutará la herramienta.
 });
 
 var app = builder.Build();
