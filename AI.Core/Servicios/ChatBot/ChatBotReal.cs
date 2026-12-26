@@ -1,4 +1,6 @@
 ﻿using AI.Core.DTOs;
+using AI.Core.Servicios.ConfigModelosAI;
+using AI.Core.Utilidades;
 using Microsoft.Extensions.AI;
 
 namespace AI.Core.Servicios.ChatBot
@@ -6,11 +8,12 @@ namespace AI.Core.Servicios.ChatBot
     public class ChatBotReal : IChatBot
     {
         #region Vars...
-        private readonly IChatClient cliente;
+        private readonly IChatClientFactory chatClientFactory;
         private readonly ChatOptions chatOptions;
         private readonly List<ChatMessage> mensajes = [];
         private readonly Queue<ToolApprovalRequestContent> aprobacionesPendientes = new();
         private CancellationTokenSource _ctsActual;
+        private string modelo;
         #endregion
 
         public List<MensajeChatUI> Conversacion { get;} = [];
@@ -21,9 +24,10 @@ namespace AI.Core.Servicios.ChatBot
 
         public SolicitudAprobacionUI? AprobacionPendiente { get; private set; }
 
-        public ChatBotReal(IChatClient cliente, ChatOptions chatOptions)
+        public ChatBotReal(IChatClientFactory chatClientFactory, ChatOptions chatOptions)
         {
-            this.cliente = cliente;
+            modelo = ModelosAI.ObtenerModeloPorDefecto();
+            this.chatClientFactory = chatClientFactory;
             this.chatOptions = chatOptions;
             //Prompt de configuracion...
             string SystemPromptGeneral = """
@@ -111,6 +115,9 @@ namespace AI.Core.Servicios.ChatBot
         private async Task ProcesarRespuesta(CancellationToken cancellationToken = default)
         {
             var updates = new List<ChatResponseUpdate>();
+
+            var cliente = chatClientFactory.Crear(modelo);
+
             await foreach (var update in cliente.GetStreamingResponseAsync(mensajes, chatOptions, cancellationToken: cancellationToken))
             {
                 updates.Add(update);
@@ -226,6 +233,11 @@ namespace AI.Core.Servicios.ChatBot
                 "EnviarCorreoFalso" => "Enviar un correo electrónico falso a una dirección específica",
                 _ => nombreFuncion
             };
+        }
+
+        public void SetearModelo(string modelo)
+        {
+            this.modelo = modelo;
         }
     }
 }

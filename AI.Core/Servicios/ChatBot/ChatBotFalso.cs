@@ -45,5 +45,10 @@ namespace AI.Core.Servicios.ChatBot
         {
             throw new NotImplementedException();
         }
+
+        public void SetearModelo(string modelo)
+        {
+            throw new NotImplementedException();
+        }
     }
 }

@@ -87,3 +87,8 @@
     flex: 1;
     min-width: 0;
 }
+
+.selector-modelo{
+    width: 220px;
+    flex-shrink: 0;
+}

@@ -1,6 +1,7 @@
 ﻿@page "/"
 @using AI.Core.DTOs
 @using AI.Core.Servicios.ChatBot
+@using AI.Core.Utilidades
 
 @implements IDisposable
 @inject IChatBot ChatSession
@@ -49,6 +50,17 @@
 
     <EditForm Model="modelo" OnValidSubmit="Enviar">
         <div class="entrada-chat">
+
+            <select class="form-select selector-modelo"
+                @bind="modeloSeleccionado"
+                @bind:after="OnCambioModelo"
+                disabled="@(ChatSession.EstaProcesando || ChatSession.AprobacionPendiente is not null)">
+                @foreach(var item in modelosDisponibles)
+                {
+                    <option value="@item">@item</option>
+                }
+            </select>
+
             <input class="form-control" @bind="modelo.Texto" @bind:event="oninput" placeholder="Escribe tu mensaje..." />
             <button type="submit" class="btn btn-primary" disabled="@DeshabilitarEnvio">Enviar</button>
             <button type="button" class="btn btn-outline-secondary" @onclick="Cancelar" disabled="@(!ChatSession.EstaProcesando)">Cancelar</button>
@@ -60,6 +72,14 @@
     private ChatInpuntModel modelo = new();
     private ElementReference contenedorMensajes;
     private bool necesitaScroll;
+
+    private readonly List<string> modelosDisponibles = ModelosAI.ObtenerModelosDisponibles().ToList();
+    private string modeloSeleccionado = ModelosAI.ObtenerModeloPorDefecto();
+
+    private void OnCambioModelo()
+    {
+        ChatSession.SetearModelo(modeloSeleccionado);
+    }
 
     private bool DeshabilitarEnvio => string.IsNullOrWhiteSpace(modelo.Texto) || ChatSession.EstaProcesando || ChatSession.AprobacionPendiente is not null;
 
