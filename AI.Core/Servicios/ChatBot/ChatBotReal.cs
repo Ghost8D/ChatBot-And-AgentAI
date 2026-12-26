@@ -10,6 +10,7 @@ namespace AI.Core.Servicios.ChatBot
         private readonly ChatOptions chatOptions;
         private readonly List<ChatMessage> mensajes = [];
         private readonly Queue<ToolApprovalRequestContent> aprobacionesPendientes = new();
+        private CancellationTokenSource _ctsActual;
         #endregion
 
         public List<MensajeChatUI> Conversacion { get;} = [];
@@ -38,7 +39,11 @@ namespace AI.Core.Servicios.ChatBot
         }
 
         public void CancelarRespuestaActual()
-        {  
+        {
+            if (EstaProcesando)
+            {
+                _ctsActual?.Cancel();
+            }
         }
 
         public async Task EnviarMensajeAsync(string textoUsuario, CancellationToken cancellationToken = default)
@@ -49,24 +54,58 @@ namespace AI.Core.Servicios.ChatBot
             if(EstaProcesando || AprobacionPendiente is not null)
             return;
 
-            EstaProcesando = true;
-
-            Conversacion.Add(new MensajeChatUI()
+            try
             {
-                Rol = RolMensaje.Usuario,
-                Texto = textoUsuario
-            });
+                EstaProcesando = true;
+                _ctsActual = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
 
-            mensajes.Add(new ChatMessage(role: ChatRole.User, content: textoUsuario));
+                Conversacion.Add(new MensajeChatUI()
+                {
+                    Rol = RolMensaje.Usuario,
+                    Texto = textoUsuario
+                });
 
-            Conversacion.Add(new MensajeChatUI()
+                mensajes.Add(new ChatMessage(role: ChatRole.User, content: textoUsuario));
+
+                Conversacion.Add(new MensajeChatUI()
+                {
+                    Rol = RolMensaje.IA,
+                    Texto = string.Empty
+                });
+                NotificarCambio();
+                await ProcesarRespuesta(_ctsActual.Token);
+            }
+            catch(OperationCanceledException)
             {
-                Rol = RolMensaje.IA,
-                Texto = string.Empty
-            });
-            NotificarCambio();
+                ManejarOperacionCancelada();
+            }
+            finally
+            {
+                ManejarFinally();
+            } 
+        }
+
+        private void ManejarOperacionCancelada()
+        {
+            if (Conversacion.Count > 0 && Conversacion.Last().Rol == RolMensaje.IA)
+            {
+                if (string.IsNullOrEmpty(Conversacion.Last().Texto))
+                {
+                    Conversacion.Last().Texto = "[Respuesta cancelada]";
+                }
+                else
+                {
+                    Conversacion.Last().Texto = "[Cancelado]";
+                }
+            }
+        }
+
+        private void ManejarFinally()
+        {
+            _ctsActual.Dispose();
+            _ctsActual = null;
             EstaProcesando = false;
-            await ProcesarRespuesta(cancellationToken);
+            NotificarCambio();
         }
 
         private async Task ProcesarRespuesta(CancellationToken cancellationToken = default)
@@ -135,36 +174,47 @@ namespace AI.Core.Servicios.ChatBot
             if (AprobacionPendiente is null || EstaProcesando)
                 return;
 
-            EstaProcesando = true;
-            var respuestaAprobacion = AprobacionPendiente.SolicitudAprobacion.CreateResponse(aprobada);
-            mensajes.Add(new ChatMessage(ChatRole.User, [respuestaAprobacion]));
-            AprobacionPendiente = null;
-
-            Conversacion.Add(new MensajeChatUI()
+            try
             {
-                Rol = RolMensaje.Sistema,
-                Texto = aprobada ? "Accion Aprobada por el usuario" : "Accion Rechazada por el usuario"
-            });
+                EstaProcesando = true;
+                _ctsActual = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                var respuestaAprobacion = AprobacionPendiente.SolicitudAprobacion.CreateResponse(aprobada);
+                mensajes.Add(new ChatMessage(ChatRole.User, [respuestaAprobacion]));
+                AprobacionPendiente = null;
 
-            AprobacionPendiente = null;
-            MostrarSiguienteAprobacionPendiente();
+                Conversacion.Add(new MensajeChatUI()
+                {
+                    Rol = RolMensaje.Sistema,
+                    Texto = aprobada ? "Accion Aprobada por el usuario" : "Accion Rechazada por el usuario"
+                });
 
-            if(AprobacionPendiente is not null)
-            { 
-                EstaProcesando = false;
+                AprobacionPendiente = null;
+                MostrarSiguienteAprobacionPendiente();
+
+                if (AprobacionPendiente is not null)
+                {
+                    EstaProcesando = false;
+                    NotificarCambio();
+                    return;
+                }
+
+                Conversacion.Add(new MensajeChatUI()
+                {
+                    Rol = RolMensaje.IA,
+                    Texto = string.Empty
+                });
+
                 NotificarCambio();
-                return;
-            }    
-
-            Conversacion.Add(new MensajeChatUI()
+                await ProcesarRespuesta(_ctsActual.Token);
+            }
+            catch(OperationCanceledException)
             {
-                Rol = RolMensaje.IA,
-                Texto = string.Empty
-            });
-
-            NotificarCambio();
-            await ProcesarRespuesta(cancellationToken);
-            EstaProcesando = false;
+                ManejarOperacionCancelada();
+            }
+            finally
+            {
+                ManejarFinally();
+            }
         }
         private static string ConvertirNombreFuncion(string nombreFuncion)
         {
