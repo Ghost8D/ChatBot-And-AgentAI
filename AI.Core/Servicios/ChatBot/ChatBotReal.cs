@@ -9,6 +9,7 @@ namespace AI.Core.Servicios.ChatBot
         private readonly IChatClient cliente;
         private readonly ChatOptions chatOptions;
         private readonly List<ChatMessage> mensajes = [];
+        private readonly Queue<ToolApprovalRequestContent> aprobacionesPendientes = new();
         #endregion
 
         public List<MensajeChatUI> Conversacion { get;} = [];
@@ -86,27 +87,44 @@ namespace AI.Core.Servicios.ChatBot
             var respuesta = updates.ToChatResponse();
             mensajes.AddMessages(respuesta);
             
-            var solicitudAprobacion = respuesta.Messages.SelectMany(m => m.Contents).OfType<ToolApprovalRequestContent>().FirstOrDefault();
+            var solicitudesAprobacion = respuesta.Messages.SelectMany(m => m.Contents).OfType<ToolApprovalRequestContent>().ToList();
 
-            if (solicitudAprobacion is not null)
+            if (solicitudesAprobacion.Count > 0)
             {
-                if(solicitudAprobacion.ToolCall is FunctionCallContent functionCall)
+                foreach(var solicitud in solicitudesAprobacion)
                 {
-                    AprobacionPendiente = new SolicitudAprobacionUI
-                    {
-                        SolicitudAprobacion = solicitudAprobacion,
-                        NombreTool = ConvertirNombreFuncion(functionCall.Name),
-                        Argumentos = functionCall.Arguments?.ToDictionary(x => x.Key, x => x.Value) ?? []
-                    };
-                } 
+                    aprobacionesPendientes.Enqueue(solicitud);
+                }
                 
                 //Removemos el mensaje vacio de la IA.
                 if (string.IsNullOrWhiteSpace(Conversacion.Last().Texto))
                 {
                     Conversacion.RemoveAt(Conversacion.Count - 1);
                 }
+
+                MostrarSiguienteAprobacionPendiente();
                 NotificarCambio();
                 return;
+            }
+        }
+
+        private void MostrarSiguienteAprobacionPendiente()
+        {
+            if(aprobacionesPendientes.Count == 0)
+            {
+                AprobacionPendiente = null;
+                return;
+            }
+            var solicitudAprobacion = aprobacionesPendientes.Dequeue();
+
+            if (solicitudAprobacion.ToolCall is FunctionCallContent functionCall)
+            {
+                AprobacionPendiente = new SolicitudAprobacionUI
+                {
+                    SolicitudAprobacion = solicitudAprobacion,
+                    NombreTool = ConvertirNombreFuncion(functionCall.Name),
+                    Argumentos = functionCall.Arguments?.ToDictionary(x => x.Key, x => x.Value) ?? []
+                };
             }
         }
 
@@ -127,6 +145,16 @@ namespace AI.Core.Servicios.ChatBot
                 Rol = RolMensaje.Sistema,
                 Texto = aprobada ? "Accion Aprobada por el usuario" : "Accion Rechazada por el usuario"
             });
+
+            AprobacionPendiente = null;
+            MostrarSiguienteAprobacionPendiente();
+
+            if(AprobacionPendiente is not null)
+            { 
+                EstaProcesando = false;
+                NotificarCambio();
+                return;
+            }    
 
             Conversacion.Add(new MensajeChatUI()
             {
