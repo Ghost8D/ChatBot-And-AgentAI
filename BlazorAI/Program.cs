@@ -1,14 +1,17 @@
+using AI.Core.Data;
+using AI.Core.RAG.ChatBots;
+using AI.Core.RAG.Servicios;
 using AI.Core.Servicios.ChatBot;
 using AI.Core.Servicios.Clima;
-using AI.Core.Servicios.Emails;
-using Anthropic;
-using BlazorAI.Components;
-using Microsoft.Extensions.AI;
-using AI.Core.Utilidades;
-using AI.Core.Data;
-using Microsoft.EntityFrameworkCore;
-using AI.Core.Servicios.ConsultasDb;
 using AI.Core.Servicios.ConfigModelosAI;
+using AI.Core.Servicios.ConsultasDb;
+using AI.Core.Servicios.Emails;
+using AI.Core.Utilidades;
+using BlazorAI.Components;
+using CommunityToolkit.VectorData.InMemory;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.AI;
+using OpenAI.Embeddings;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -16,11 +19,30 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 
+//Servicios de Bd y Inicializaciones de proveedores del Chat..
 builder.Services.AddDbContextFactory<ApplicationDbContext>(opciones => opciones.UseSqlite("Data Source=midb.db"));
-
 builder.Services.AddTransient<IChatClientFactory, ChatClientFactory>();
-builder.Services.AddScoped<IChatBot, ChatBotReal>();
 
+//Servicios de Chat
+builder.Services.AddKeyedScoped<IChatBot, ChatBotReal>("chat");
+builder.Services.AddKeyedScoped<IChatBot, ChatBotRag>("chat-rag");
+
+//Servicios RAG
+builder.Services.AddSingleton<ServicioDocumentosEnMemoria>();
+builder.Services.AddSingleton<IServicioRag, ServicioRagMemoria>();
+builder.Services.AddSingleton<InMemoryVectorStore>();
+
+builder.Services.AddSingleton<IEmbeddingGenerator<string, Embedding<float>>>(sp =>
+{
+    var configuration = sp.GetRequiredService<IConfiguration>();
+    var apikey = configuration["OPENIA_LLAVE"] ?? null;
+    var modeloEmbeddings = "text-embedding-3-small";
+
+    var cliente = new EmbeddingClient(modeloEmbeddings, apikey);
+    return cliente.AsIEmbeddingGenerator();
+});
+
+//Otros Servicios, APIS, BD, ETC...
 builder.Services.AddTransient<IServicioClima, ServicioClimaOpenWeather>();
 builder.Services.AddTransient<ServicioEvaluaCondiciones>();
 builder.Services.AddTransient<ServicioObtenerCorreoFalso>();

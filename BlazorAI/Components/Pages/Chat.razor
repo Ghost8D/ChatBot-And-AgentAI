@@ -4,7 +4,6 @@
 @using AI.Core.Utilidades
 
 @implements IDisposable
-@inject IChatBot ChatSession
 @inject IJSRuntime JS
 
 
@@ -69,6 +68,9 @@
 </div>
 
 @code {
+    [Inject(Key = "chat")]
+    public IChatBot ChatSession { get; set; } = null!;
+
     private ChatInpuntModel modelo = new();
     private ElementReference contenedorMensajes;
     private bool necesitaScroll;

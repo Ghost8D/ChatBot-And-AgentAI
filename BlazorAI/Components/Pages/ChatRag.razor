@@ -1,0 +1,162 @@
+﻿@page "/chat-rag"
+@using AI.Core.DTOs
+@using AI.Core.Servicios.ChatBot
+@using AI.Core.Utilidades
+
+@implements IDisposable
+@inject IJSRuntime JS
+
+
+<div class="chat-wrapper">
+    <h2 class="chat-titulo">Chat sobre documentos internos.</h2>
+
+    <div class="chat-mensajes" @ref="contenedorMensajes">
+        @foreach (var mensaje in ChatSession.Conversacion)
+        {
+            <div class="mensaje @ObtenerClaseCSS(mensaje.Rol)">
+                <div class="mensaje-header">@ObtenerEtiqueta(mensaje.Rol)</div>
+                <div class="mensaje-body">@mensaje.Texto</div>
+            </div>
+        }
+        @if (ChatSession.AprobacionPendiente is not null)
+        {
+          <div class="aprobacion-tool">
+              <h4>La IA desea ejecutar una acción sensible</h4>
+              <p><strong>Tool:</strong> @ChatSession.AprobacionPendiente.NombreTool</p>
+
+                @if (ChatSession.AprobacionPendiente.Argumentos.Count > 0)
+                {
+                    <ul>
+                        @foreach (var argumento in ChatSession.AprobacionPendiente.Argumentos)
+                        {
+                            <li><strong>@argumento.Key:</strong> @argumento.Value</li>
+                        }
+                    </ul>
+                }
+
+                <div class="acciones-aprobacion">
+                    <button class="btn btn-success" @onclick="AprobarAccion" disabled="@ChatSession.EstaProcesando">
+                        Aprobar
+                    </button>
+
+                    <button class="btn btn-danger" @onclick="RechazarAccion" disabled="@ChatSession.EstaProcesando">
+                        Rechazar
+                    </button>
+                </div>
+          </div>  
+        }
+    </div>
+
+    <EditForm Model="modelo" OnValidSubmit="Enviar">
+        <div class="entrada-chat">
+
+            <select class="form-select selector-modelo"
+                @bind="modeloSeleccionado"
+                @bind:after="OnCambioModelo"
+                disabled="@(ChatSession.EstaProcesando || ChatSession.AprobacionPendiente is not null)">
+                @foreach(var item in modelosDisponibles)
+                {
+                    <option value="@item">@item</option>
+                }
+            </select>
+
+            <input class="form-control" @bind="modelo.Texto" @bind:event="oninput" placeholder="Escribe tu mensaje..." />
+            <button type="submit" class="btn btn-primary" disabled="@DeshabilitarEnvio">Enviar</button>
+            <button type="button" class="btn btn-outline-secondary" @onclick="Cancelar" disabled="@(!ChatSession.EstaProcesando)">Cancelar</button>
+        </div>
+    </EditForm>
+</div>
+
+@code {
+    [Inject(Key = "chat-rag")]
+    public IChatBot ChatSession { get; set; } = null!;
+
+    private ChatInpuntModel modelo = new();
+    private ElementReference contenedorMensajes;
+    private bool necesitaScroll;
+
+    private readonly List<string> modelosDisponibles = ModelosAI.ObtenerModelosDisponibles().ToList();
+    private string modeloSeleccionado = ModelosAI.ObtenerModeloPorDefecto();
+
+    private void OnCambioModelo()
+    {
+        ChatSession.SetearModelo(modeloSeleccionado);
+    }
+
+    private bool DeshabilitarEnvio => string.IsNullOrWhiteSpace(modelo.Texto) || ChatSession.EstaProcesando || ChatSession.AprobacionPendiente is not null;
+
+    protected override void OnInitialized()
+    {
+        ChatSession.OnChange += ManejarCambioChat;
+    }
+
+    private void ManejarCambioChat()
+    {
+        necesitaScroll = true;
+        InvokeAsync(StateHasChanged);
+    }
+
+    private async Task Enviar()
+    {
+        var texto = modelo.Texto?.Trim();
+        if (string.IsNullOrWhiteSpace(texto))
+            return;
+
+        modelo.Texto = string.Empty;
+        necesitaScroll = true;
+
+        await ChatSession.EnviarMensajeAsync(texto);
+    }
+
+    private Task Cancelar()
+    {
+        ChatSession.CancelarRespuestaActual();
+        return Task.CompletedTask;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (necesitaScroll)
+        {
+            necesitaScroll = false;
+            await JS.InvokeVoidAsync("chatScroll.scrollToBottom", contenedorMensajes);
+        }
+    }
+
+    private static string ObtenerEtiqueta(RolMensaje rol) => rol switch
+    {
+        RolMensaje.Usuario => "Tu",
+        RolMensaje.IA => "IA",
+        RolMensaje.Sistema => "Sistema",
+        _ => rol.ToString()
+    };
+
+    private static string ObtenerClaseCSS(RolMensaje rol) => rol switch
+    {
+        RolMensaje.Usuario => "user",
+        RolMensaje.IA => "assistant",
+        RolMensaje.Sistema => "system",
+        _ => string.Empty
+    };
+
+    public async Task AprobarAccion()
+    {
+        necesitaScroll = true;
+        await ChatSession.ResolverAprobacionAsync(true);
+    }
+    public async Task RechazarAccion()
+    {
+        necesitaScroll = true;
+        await ChatSession.ResolverAprobacionAsync(false);
+    }
+
+    public void Dispose()
+    {
+        ChatSession.OnChange -= ManejarCambioChat;
+    }
+
+    private class ChatInpuntModel
+    {
+        public string Texto { get; set; } = string.Empty;
+    }
+}
