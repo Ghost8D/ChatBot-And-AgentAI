@@ -5,7 +5,7 @@
     min-height: 0;
     border: 1px solid #d0d7de;
     border-radius: 12px;
-    background-color: #fff;
+    background-color: var(--bs-tertiary-bg);
     overflow: hidden;
 }
 
@@ -14,7 +14,7 @@
     padding: 1rem;
     flex-shrink: 0;
     border-bottom: 1px solid #d0d7de;
-    background-color: #f8f9fa;
+    background-color: var(--bs-tertiary-bg);
 }
 
 .chat-mensajes {
@@ -22,7 +22,7 @@
     min-height: 0;
     overflow-y: auto;
     padding: 1rem;
-    background-color: #fff;
+    background-color: var(--bs-tertiary-bg);
 }
 
 
@@ -36,19 +36,24 @@
 }
 
     .mensaje.user {
-        background-color: #e7f1ff;
+        background-color: var(--bs-primary-bg-subtle);
+        border: 1px solid var(--bs-primary-border-subtle);
+        color: var(--bs-primary-text-emphasis);
         margin-left: auto;
     }
 
     .mensaje.assistant {
-        background-color: #f3f4f6;
+        background-color: var(--bs-secondary-bg-subtle);
+        border: 1px solid var(--bs-secondary-border-subtle);
+        color: var(--bs-body-color);
         margin-right: auto;
     }
 
     .mensaje.system {
-        background-color: #fff8db;
+        background-color: var(--bs-warning-bg-subtle);
+        border: 1px solid var(--bs-warning-border-subtle);
+        color: var(--bs-warning-text-emphasis);
         margin-right: auto;
-        border: 1px solid #f0d98a;
     }
 
 .mensaje-header {
@@ -80,7 +85,7 @@
     gap: .5rem;
     padding: 1rem;
     border-top: 1px solid #d0d7de;
-    background-color: #f8f9fa;
+    background-color: var(--bs-tertiary-bg);
 }
 
 .entrada-chat .form-control {
@@ -91,4 +96,45 @@
 .selector-modelo{
     width: 220px;
     flex-shrink: 0;
+}
+
+.typing-indicator {
+    min-height: 42px;
+    display: flex;
+    align-items: center;
+}
+
+.typing-dots {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+    .typing-dots span {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background-color: currentColor;
+        opacity: 0.35;
+        animation: typing-bounce 1.2s infinite ease-in-out;
+    }
+
+        .typing-dots span:nth-child(2) {
+            animation-delay: 0.2s;
+        }
+
+        .typing-dots span:nth-child(3) {
+            animation-delay: 0.4s;
+        }
+
+@keyframes typing-bounce {
+    0%, 80%, 100% {
+        transform: translateY(0);
+        opacity: 0.35;
+    }
+
+    40% {
+        transform: translateY(-4px);
+        opacity: 1;
+    }
 }

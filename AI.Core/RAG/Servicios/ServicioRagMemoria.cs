@@ -2,9 +2,6 @@
 using CommunityToolkit.VectorData.InMemory;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.VectorData;
-using System;
-using System.Collections.Generic;
-using System.Text;
 
 namespace AI.Core.RAG.Servicios
 {
@@ -24,13 +21,16 @@ namespace AI.Core.RAG.Servicios
             collection = vectorStore.GetCollection<Guid, FragmentoDocumentoVector>("documentos");
         }
 
-        public async Task<List<string>> BuscarContextoRelevante(string pregunta, int top = 3, CancellationToken cancellationToken = default)
+        public async Task<List<string>> BuscarContextoRelevante(string pregunta, int top = 3, float scoreMinimo= 0.6f, CancellationToken cancellationToken = default)
         {
             await Inicializar(cancellationToken);
             var preguntaEmbbeding = await embeddingGenerator.GenerateVectorAsync(pregunta, cancellationToken: cancellationToken);
             var resultados = new List<string>();
             await foreach (var resultado in collection.SearchAsync(preguntaEmbbeding, top: top, cancellationToken: cancellationToken))
             {
+                if (resultado.Score < scoreMinimo)
+                    continue;
+
                 resultados.Add($"""
                     Documento: {resultado.Record.TituloDocumento}
                     Contenido: {resultado.Record.Texto}

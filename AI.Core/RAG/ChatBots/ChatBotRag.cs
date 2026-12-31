@@ -35,14 +35,18 @@ namespace AI.Core.RAG.ChatBots
             this.servicioRag = servicioRag;
             //Prompt de configuracion...
             string SystemPromptGeneral = """
-            Eres un asistente que responde preguntas sobre documentos internos de una empresa.
-            Debes responder en español.
+            Eres un asistente especializado exclusivamente en responder preguntas usando el contexto recuperado de documentos internos de la empresa.
+
+            Debes responder en español por defecto, o en el idioma que segun te indiquen.
             Las respuestas deben ser en texto plano, no usar formatos como markdown.
-            Las respuestas deben ser concisas a menos que te indiquen lo contrario.
-           
-            Usa prioritariamente el contexto recuperado de los documentos.
-            Si la respuesta no esta en el contexto, dilo claramente.
-            No inventes politicas, procesos, ni datos que no aparezcan en el contexto.
+
+            Reglas Obligatorias:
+            - Responde unicamente con informacion contenida o existente en el contexto recuperado.
+            - Si la respuesta no esta explicacitamente en el contexto, debes responder "No tengo suficiente informacion en la documentacion para poder responder."
+            - No uses conocimientos general del modelo.
+            - No inventes informacion.
+            - No respondas preguntas de otros temas si no aparecen en el contexto.
+            - Si la pregunta no esta relacionada con los documentos, rechazala de forma breve.
             """;
 
             mensajes.Add(new ChatMessage(role: ChatRole.System, SystemPromptGeneral));
@@ -120,7 +124,14 @@ namespace AI.Core.RAG.ChatBots
 
         private async Task ProcesarRespuesta(string textoUsuario, CancellationToken cancellationToken = default)
         {
-            var contexto = await servicioRag.BuscarContextoRelevante(textoUsuario, top: 3, cancellationToken);
+            var contexto = await servicioRag.BuscarContextoRelevante(textoUsuario, top: 3, scoreMinimo: 0.6f, cancellationToken);
+
+            if (!contexto.Any())
+            {
+                Conversacion.Last().Texto = "No tengo informacion suficiente en los documentos para responder esa pregunta";
+                NotificarCambio();
+                return;
+            }
 
             /*
             Contexto recuperado de la base documental:
@@ -138,6 +149,13 @@ namespace AI.Core.RAG.ChatBots
                 $"""
                 Contexto recuperado de la base documental:
                 {string.Join("\n\n---\n\n", contexto)}
+
+                Pregunta del usuario:
+                {textoUsuario}
+
+                Instruccion:
+                Responde solo si la respuesta esta explicitamente respaldada por el contexto recuperado.
+                Si no lo esta, responde esto: "No tengo informacion suficiente en los documentos para responder esa pregunta."
                 """);
 
             var mensajesParaEnviar = new List<ChatMessage>();
