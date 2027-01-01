@@ -29,14 +29,18 @@ builder.Services.AddKeyedScoped<IChatBot, ChatBotRag>("chat-rag");
 
 //Servicios RAG
 builder.Services.AddSingleton<ServicioDocumentosEnMemoria>();
-builder.Services.AddSingleton<IServicioRag, ServicioRagMemoria>();
+//builder.Services.AddSingleton<IServicioRag, ServicioRagMemoria>();
+builder.Services.AddSingleton<IServicioRag, ServicioRAGAzureSearch>();
 builder.Services.AddSingleton<InMemoryVectorStore>();
+
+builder.Services.AddSingleton<ServicioIndiceRagAzureSearch>();
+builder.Services.AddScoped<IVectorStore, VectorStoreClienteAzureSearch>();
 
 builder.Services.AddSingleton<IEmbeddingGenerator<string, Embedding<float>>>(sp =>
 {
     var configuration = sp.GetRequiredService<IConfiguration>();
     var apikey = configuration["OPENIA_LLAVE"] ?? null;
-    var modeloEmbeddings = "text-embedding-3-small";
+    var modeloEmbeddings = configuration["MODELO_GENERA_EMBEDDINGS"] ?? null;
 
     var cliente = new EmbeddingClient(modeloEmbeddings, apikey);
     return cliente.AsIEmbeddingGenerator();
