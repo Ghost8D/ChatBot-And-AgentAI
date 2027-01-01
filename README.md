@@ -15,6 +15,8 @@ Ejemplos de chatbot con IA construidos en .NET. El repositorio incluye una aplic
 - Invocación de herramientas (function calling).
 - Aprobación manual antes de ejecutar acciones sensibles.
 - Chat RAG sobre documentos internos almacenados en memoria.
+- Carga de documentos Markdown en Azure AI Search.
+- Consultas RAG vectoriales sobre fragmentos almacenados en Azure AI Search.
 - Base vectorial en memoria con SQLite para consultas de personas.
 - Ejemplo independiente de aplicación de consola.
 
@@ -31,6 +33,7 @@ Ejemplos de chatbot con IA construidos en .NET. El repositorio incluye una aplic
 - .NET SDK 11.0 para `BlazorAI` y `AI.Core`.
 - Una cuenta y clave API de OpenAI o Anthropic.
 - Una clave API de WeatherAPI para usar la herramienta de clima.
+- Un recurso de Azure AI Search y una clave API para el modo RAG con Azure.
 
 El proyecto también contiene `PrimerChatBot` con `net10.0`.
 
@@ -44,6 +47,10 @@ Desde la raíz del repositorio, configura los secretos con .NET User Secrets:
 dotnet user-secrets set "OPENIA_LLAVE" "TU_CLAVE_OPENAI" --project BlazorAI/BlazorAI.csproj
 dotnet user-secrets set "ANTHROPIC_LLAVE" "TU_CLAVE_ANTHROPIC" --project BlazorAI/BlazorAI.csproj
 dotnet user-secrets set "CLIMA_API_KEY" "TU_CLAVE_WEATHERAPI" --project BlazorAI/BlazorAI.csproj
+dotnet user-secrets set "MODELO_GENERA_EMBEDDINGS" "text-embedding-3-small" --project BlazorAI/BlazorAI.csproj
+dotnet user-secrets set "AzureSearch:Endpoint" "https://TU_SERVICIO.search.windows.net" --project BlazorAI/BlazorAI.csproj
+dotnet user-secrets set "AzureSearch:ApiKey" "TU_CLAVE_AZURE_AI_SEARCH" --project BlazorAI/BlazorAI.csproj
+dotnet user-secrets set "AzureSearch:IndexName" "chatbot-documentos" --project BlazorAI/BlazorAI.csproj
 ```
 
 También puedes proporcionar estas variables mediante variables de entorno o en un archivo de configuración local.
@@ -55,6 +62,10 @@ Variables utilizadas:
 | `OPENIA_LLAVE` | Chat, embeddings RAG y aplicación de consola |
 | `ANTHROPIC_LLAVE` | Chat con Anthropic Claude |
 | `CLIMA_API_KEY` | Consulta del clima mediante WeatherAPI |
+| `MODELO_GENERA_EMBEDDINGS` | Modelo usado para generar embeddings |
+| `AzureSearch:Endpoint` | URL del servicio de Azure AI Search |
+| `AzureSearch:ApiKey` | Clave administrativa o de consulta de Azure AI Search |
+| `AzureSearch:IndexName` | Nombre del índice donde se almacenan los fragmentos |
 
 ### Aplicación de consola
 
@@ -81,6 +92,7 @@ Abre la URL que muestra .NET en la consola. La interfaz incluye:
 
 - `/`: chat general.
 - `/chat-rag`: preguntas sobre documentos internos.
+- `/subir-archivos`: carga de archivos Markdown al índice de Azure AI Search.
 
 ### Aplicación de consola
 
@@ -123,14 +135,27 @@ Las acciones sensibles utilizan el mecanismo de aprobación antes de ejecutarse.
 
 ## Chat RAG
 
-El modo RAG utiliza documentos internos definidos en `ServicioDocumentosEnMemoria`:
+La aplicación incluye dos implementaciones de RAG:
+
+- `ServicioRagMemoria`: utiliza documentos internos y un vector store en memoria.
+- `ServicioRAGAzureSearch`: utiliza Azure AI Search para almacenar y recuperar documentos en la nube.
+
+Por defecto, `BlazorAI` utiliza `ServicioRAGAzureSearch`. Para volver al modo en memoria, puedes registrar `ServicioRagMemoria` en `Program.cs`.
+
+Los documentos de ejemplo utilizados por el servicio en memoria están definidos en `ServicioDocumentosEnMemoria`:
 
 - Política de vacaciones.
 - Trabajo remoto.
 - Solicitud de equipos.
 - Soporte técnico.
 
-Al iniciar una búsqueda, el servicio genera embeddings con `text-embedding-3-small`, los almacena en un vector store en memoria y recupera los fragmentos más relevantes para incluirlos en el contexto de la conversación.
+Al iniciar una búsqueda, el servicio genera embeddings con el modelo configurado en `MODELO_GENERA_EMBEDDINGS` y recupera los fragmentos más relevantes para incluirlos en el contexto de la conversación.
+
+### Carga de documentos
+
+Desde `/subir-archivos` puedes seleccionar uno o varios archivos `.md`. La carga admite hasta 10 MB por archivo, divide el contenido en fragmentos de hasta 1200 caracteres y crea los embeddings antes de subirlos a Azure AI Search.
+
+El índice se crea automáticamente si todavía no existe. Cada fragmento conserva el título del documento y su posición dentro del archivo.
 
 ## Persistencia
 
